@@ -1,0 +1,52 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'api.dart';
+import 'screens/add_item.dart';
+import 'screens/auth.dart';
+import 'screens/me.dart';
+import 'screens/outfits.dart';
+import 'screens/paywall.dart';
+import 'screens/review_item.dart';
+import 'screens/shell.dart';
+import 'screens/today.dart';
+import 'screens/wardrobe.dart';
+import 'screens/welcome.dart';
+
+/// Screens anyone can open without an account (quick start).
+const _public = {'/welcome', '/signup', '/login', '/add'};
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final auth = ref.watch(authProvider);
+  return GoRouter(
+    initialLocation: '/home',
+    refreshListenable: auth,
+    redirect: (context, state) {
+      final path = state.matchedLocation;
+      if (!auth.loaded) return null;
+      if (!auth.loggedIn && !_public.contains(path)) return '/welcome';
+      if (auth.loggedIn && (path == '/welcome' || path == '/login')) return '/home';
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+      GoRoute(path: '/signup', builder: (_, _) => const AuthScreen(signUp: true)),
+      GoRoute(path: '/login', builder: (_, _) => const AuthScreen(signUp: false)),
+      GoRoute(path: '/add', builder: (_, _) => const AddItemScreen()),
+      GoRoute(
+        path: '/add/review',
+        builder: (_, state) => ReviewItemScreen(photoPath: state.extra as String),
+      ),
+      GoRoute(path: '/paywall', builder: (_, state) => PaywallScreen(reason: state.extra as String?)),
+      ShellRoute(
+        builder: (_, state, child) => AppShell(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(path: '/home', builder: (_, _) => const TodayScreen()),
+          GoRoute(path: '/wardrobe', builder: (_, _) => const WardrobeScreen()),
+          GoRoute(path: '/outfits', builder: (_, _) => const OutfitsScreen()),
+          GoRoute(path: '/me', builder: (_, _) => const MeScreen()),
+        ],
+      ),
+    ],
+  );
+});
