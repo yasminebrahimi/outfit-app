@@ -101,7 +101,9 @@ class _ItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = item['image_url'] as String?;
-    return Container(
+    return GestureDetector(
+      onTap: () => context.push('/item/${item['id']}'),
+      child: Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
       child: Column(
@@ -123,6 +125,7 @@ class _ItemCard extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

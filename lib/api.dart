@@ -148,6 +148,13 @@ class Api {
   }
 
   Future<void> deleteItem(String id) => _call(() => _dio.delete('/items/$id'));
+
+  Future<Map<String, dynamic>> item(String id) async =>
+      Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/items/$id')));
+
+  Future<Map<String, dynamic>> updateItem(String id, Map<String, dynamic> changes) async =>
+      Map<String, dynamic>.from(await _call<Map>(() => _dio.patch('/items/$id', data: changes)));
+
 }
 
 final apiProvider = Provider<Api>((ref) => Api(ref.watch(authProvider)));
@@ -155,6 +162,11 @@ final apiProvider = Provider<Api>((ref) => Api(ref.watch(authProvider)));
 /// The wardrobe. Call ref.invalidate(itemsProvider) after adding or deleting.
 final itemsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
   (ref) => ref.watch(apiProvider).items(),
+);
+
+/// One item with its details (cost per wear included).
+final itemProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
+  (ref, id) => ref.watch(apiProvider).item(id),
 );
 
 /// A photo picked before the user had an account. Uploaded right after sign up.

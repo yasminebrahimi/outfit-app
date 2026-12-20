@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'api.dart';
 import 'screens/add_item.dart';
 import 'screens/auth.dart';
+import 'screens/item_detail.dart';
 import 'screens/me.dart';
 import 'screens/outfits.dart';
 import 'screens/paywall.dart';
@@ -37,6 +38,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/add/review',
         builder: (_, state) => ReviewItemScreen(photoPath: state.extra as String),
       ),
+      GoRoute(path: '/item/:id', builder: (_, state) => ItemDetailScreen(id: state.pathParameters['id']!)),
       GoRoute(path: '/paywall', builder: (_, state) => PaywallScreen(reason: state.extra as String?)),
       ShellRoute(
         builder: (_, state, child) => AppShell(location: state.matchedLocation, child: child),
