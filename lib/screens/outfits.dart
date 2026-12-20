@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../widgets/outfit_canvas.dart';
 
 /// Calendar | Saved. Calendar comes in a later step.
 class OutfitsScreen extends ConsumerWidget {
@@ -91,7 +92,9 @@ class _OutfitCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: urls.isEmpty
+              child: outfit['mode'] == 'canvas'
+                  ? Center(child: OutfitCanvasView(pieces: CanvasPiece.fromOutfit(outfit)))
+                  : urls.isEmpty
                   ? const Center(child: Icon(Icons.checkroom, color: AppColors.muted))
                   : GridView.count(
                       crossAxisCount: urls.length == 1 ? 1 : 2,

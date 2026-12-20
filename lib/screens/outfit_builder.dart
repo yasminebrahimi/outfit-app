@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../api.dart';
 import '../config.dart';
 import '../theme.dart';
+import '../widgets/canvas_editor.dart';
+import '../widgets/outfit_canvas.dart';
 
 /// Slots shown top to bottom, like a person wears them.
 const _slotOrder = ['outerwear', 'top', 'dress', 'bottom', 'shoes', 'bag', 'accessory'];
@@ -12,7 +14,8 @@ const _slotOrder = ['outerwear', 'top', 'dress', 'bottom', 'shoes', 'bag', 'acce
 /// Slots that start with an item picked (the rest start empty).
 const _startFilled = {'top', 'bottom', 'shoes'};
 
-/// Pick mode: one row per category, swipe to choose an item or "None".
+/// Builds an outfit in Pick mode (one row per category, swipe to choose)
+/// or Canvas mode (place items freely).
 class OutfitBuilderScreen extends ConsumerStatefulWidget {
   const OutfitBuilderScreen({super.key});
 
@@ -23,6 +26,8 @@ class OutfitBuilderScreen extends ConsumerStatefulWidget {
 class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   /// slot -> chosen item id (missing = None)
   final Map<String, String> _chosen = {};
+  final List<CanvasPiece> _pieces = [];
+  bool _canvas = false;
   bool _initialised = false;
   bool _saving = false;
 
@@ -40,7 +45,16 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
     if (name == null || !mounted) return;
     setState(() => _saving = true);
     try {
-      await ref.read(apiProvider).createOutfit(name: name, itemIds: _chosen.values.toList());
+      final api = ref.read(apiProvider);
+      if (_canvas) {
+        await api.createOutfit(
+          name: name,
+          itemIds: [for (final p in _pieces) p.itemId],
+          canvas: [for (final p in _pieces) p.toJson()],
+        );
+      } else {
+        await api.createOutfit(name: name, itemIds: _chosen.values.toList());
+      }
       ref.invalidate(outfitsProvider);
       if (mounted) context.pop();
     } on ApiError catch (e) {
@@ -59,7 +73,23 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   Widget build(BuildContext context) {
     final items = ref.watch(itemsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('New outfit')),
+      appBar: AppBar(
+        title: const Text('New outfit'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Pick'), icon: Icon(Icons.view_agenda_outlined)),
+                ButtonSegment(value: true, label: Text('Canvas'), icon: Icon(Icons.dashboard_customize_outlined)),
+              ],
+              selected: {_canvas},
+              onSelectionChanged: (s) => setState(() => _canvas = s.first),
+            ),
+          ),
+        ),
+      ),
       body: items.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(e.toString())),
@@ -80,16 +110,19 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                   Text('Add at least 2 items to build an outfit.',
                       textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 20),
-                  FilledButton(onPressed: () => context.push('/add'), child: const Text('Add an item')),
+                  FilledButton(onPressed: () => context.go('/wardrobe'), child: const Text('Go to Wardrobe')),
                 ]),
               ),
             );
           }
 
+          final count = _canvas ? _pieces.length : _chosen.length;
           return Column(
             children: [
               Expanded(
-                child: ListView(
+                child: _canvas
+                    ? CanvasEditor(items: all, pieces: _pieces, onChanged: () => setState(() {}))
+                    : ListView(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   children: [
                     for (final slot in slots)
@@ -106,17 +139,17 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                         }),
                       ),
                   ],
-                ),
+                      ),
               ),
               SafeArea(
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                   child: FilledButton(
-                    onPressed: _chosen.isEmpty || _saving ? null : _save,
+                    onPressed: count == 0 || _saving ? null : _save,
                     child: _saving
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text('Save outfit (${_chosen.length} ${_chosen.length == 1 ? 'item' : 'items'})'),
+                        : Text('Save outfit ($count ${count == 1 ? 'item' : 'items'})'),
                   ),
                 ),
               ),

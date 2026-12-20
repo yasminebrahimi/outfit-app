@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api.dart';
 import '../config.dart';
 import '../theme.dart';
+import '../widgets/outfit_canvas.dart';
 
 final outfitProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
   (ref, id) => ref.watch(apiProvider).outfit(id),
@@ -55,6 +56,17 @@ class OutfitDetailScreen extends ConsumerWidget {
           final items = (o['items'] as List).cast<Map>().map(Map<String, dynamic>.from).toList();
           if (items.isEmpty) {
             return const Center(child: Text('All items in this outfit were deleted.'));
+          }
+          if (o['mode'] == 'canvas') {
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: OutfitCanvasView(pieces: CanvasPiece.fromOutfit(o)),
+                ),
+              ],
+            );
           }
           return ListView.separated(
             padding: const EdgeInsets.all(20),

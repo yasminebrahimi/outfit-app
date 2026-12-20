@@ -158,9 +158,17 @@ class Api {
   Future<Map<String, dynamic>> outfit(String id) async =>
       Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/outfits/$id')));
 
-  Future<Map<String, dynamic>> createOutfit({String? name, required List<String> itemIds}) async =>
-      Map<String, dynamic>.from(await _call<Map>(
-          () => _dio.post('/outfits', data: {'name': name, 'item_ids': itemIds})));
+  /// [canvas] = layout pieces for Canvas mode; leave null for Pick mode.
+  Future<Map<String, dynamic>> createOutfit({
+    String? name,
+    required List<String> itemIds,
+    List<Map<String, dynamic>>? canvas,
+  }) async =>
+      Map<String, dynamic>.from(await _call<Map>(() => _dio.post('/outfits', data: {
+            'name': name,
+            'item_ids': itemIds,
+            if (canvas != null) 'canvas': canvas,
+          })));
 
   Future<void> deleteOutfit(String id) => _call(() => _dio.delete('/outfits/$id'));
 
