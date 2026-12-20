@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'outfit_canvas.dart';
 
-/// Canvas mode: tap an item in the strip to place it, then
+/// Canvas mode: drag an item from the strip onto the canvas (or tap it), then
 /// drag to move, pinch to resize/rotate, tap to bring to front, long-press to remove.
 class CanvasEditor extends StatefulWidget {
   const CanvasEditor({super.key, required this.items, required this.pieces, required this.onChanged});
@@ -19,6 +19,8 @@ class _CanvasEditorState extends State<CanvasEditor> {
   // values at the start of a pinch
   double _startScale = 1;
   double _startRotation = 0;
+  final _canvasKey = GlobalKey();
+  static const _thumb = 80.0;
 
   int get _topZ => widget.pieces.fold(0, (m, p) => p.z > m ? p.z : m);
 
@@ -27,20 +29,42 @@ class _CanvasEditorState extends State<CanvasEditor> {
     widget.onChanged();
   }
 
-  void _add(Map<String, dynamic> item) {
+  /// Adds an item. [at] = where it was dropped (0..1); null = tapped, so spread it out.
+  void _add(Map<String, dynamic> item, {Offset? at}) {
     final id = item['id'] as String;
-    if (widget.pieces.any((p) => p.itemId == id)) return; // already on the canvas
+    final existing = widget.pieces.where((p) => p.itemId == id).firstOrNull;
+    if (existing != null) {
+      // dragged again: just move it there
+      if (at != null) {
+        existing
+          ..x = at.dx
+          ..y = at.dy
+          ..z = _topZ + 1;
+        _changed();
+      }
+      return;
+    }
     if (widget.pieces.length >= 12) return;
-    // spread new items a little so they don't land exactly on top of each other
     final n = widget.pieces.length;
     widget.pieces.add(CanvasPiece(
       itemId: id,
       imageUrl: item['image_url'] as String?,
-      x: 0.35 + (n % 3) * 0.15,
-      y: 0.3 + ((n ~/ 3) % 3) * 0.2,
+      x: at?.dx ?? 0.35 + (n % 3) * 0.15,
+      y: at?.dy ?? 0.3 + ((n ~/ 3) % 3) * 0.2,
       z: _topZ + 1,
     ));
     _changed();
+  }
+
+  void _drop(DragTargetDetails<Map<String, dynamic>> d) {
+    final box = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    // d.offset is the top-left of the dragged thumbnail; use its centre
+    final local = box.globalToLocal(d.offset + const Offset(_thumb / 2, _thumb / 2));
+    _add(d.data, at: Offset(
+      (local.dx / box.size.width).clamp(0.0, 1.0),
+      (local.dy / box.size.height).clamp(0.0, 1.0),
+    ));
   }
 
   void _toFront(CanvasPiece p) {
@@ -67,10 +91,17 @@ class _CanvasEditorState extends State<CanvasEditor> {
                 child: LayoutBuilder(builder: (_, box) {
                   final size = box.biggest;
                   final sorted = [...widget.pieces]..sort((a, b) => a.z.compareTo(b.z));
-                  return ClipRRect(
+                  return DragTarget<Map<String, dynamic>>(
+                    onAcceptWithDetails: _drop,
+                    builder: (context, hovering, _) => ClipRRect(
+                    key: _canvasKey,
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      color: AppColors.card,
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        border: hovering.isNotEmpty ? Border.all(color: AppColors.accent, width: 2) : null,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       child: Stack(children: [
                         if (widget.pieces.isEmpty)
                           const Center(
@@ -98,6 +129,7 @@ class _CanvasEditorState extends State<CanvasEditor> {
                               )),
                       ]),
                     ),
+                  ),
                   );
                 }),
               ),
@@ -116,12 +148,25 @@ class _CanvasEditorState extends State<CanvasEditor> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             children: [
               for (final it in widget.items)
-                GestureDetector(
+                Draggable<Map<String, dynamic>>(
+                  data: it,
+                  affinity: Axis.vertical, // sideways = scroll the strip, upwards = drag
+                  feedback: Material(
+                    color: Colors.transparent,
+                    child: SizedBox(
+                      width: _thumb,
+                      height: _thumb,
+                      child: it['image_url'] == null
+                          ? const Icon(Icons.checkroom)
+                          : Image.network(it['image_url'] as String, fit: BoxFit.contain),
+                    ),
+                  ),
+                  child: GestureDetector(
                   onTap: () => _add(it),
                   child: Opacity(
                     opacity: onCanvas.contains(it['id']) ? 0.35 : 1,
                     child: Container(
-                      width: 80,
+                      width: _thumb,
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
@@ -134,6 +179,7 @@ class _CanvasEditorState extends State<CanvasEditor> {
                           : Image.network(it['image_url'] as String, fit: BoxFit.contain),
                     ),
                   ),
+                ),
                 ),
             ],
           ),

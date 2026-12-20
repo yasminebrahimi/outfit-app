@@ -102,15 +102,15 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
           _initFrom(bySlot);
           final slots = _slotOrder.where((s) => bySlot.containsKey(s)).toList();
 
-          if (all.length < 2) {
+          if (all.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Add at least 2 items to build an outfit.',
+                  Text('Your wardrobe is empty. Add an item to start building outfits.',
                       textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 20),
-                  FilledButton(onPressed: () => context.go('/wardrobe'), child: const Text('Go to Wardrobe')),
+                  FilledButton(onPressed: () => context.push('/add'), child: const Text('Add an item')),
                 ]),
               ),
             );
