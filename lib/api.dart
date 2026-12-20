@@ -149,6 +149,21 @@ class Api {
 
   Future<void> deleteItem(String id) => _call(() => _dio.delete('/items/$id'));
 
+  // ---- outfits ----
+  Future<List<Map<String, dynamic>>> outfits() async {
+    final list = await _call<List>(() => _dio.get('/outfits'));
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> outfit(String id) async =>
+      Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/outfits/$id')));
+
+  Future<Map<String, dynamic>> createOutfit({String? name, required List<String> itemIds}) async =>
+      Map<String, dynamic>.from(await _call<Map>(
+          () => _dio.post('/outfits', data: {'name': name, 'item_ids': itemIds})));
+
+  Future<void> deleteOutfit(String id) => _call(() => _dio.delete('/outfits/$id'));
+
   Future<Map<String, dynamic>> item(String id) async =>
       Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/items/$id')));
 
@@ -167,6 +182,11 @@ final itemsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
 /// One item with its details (cost per wear included).
 final itemProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
   (ref, id) => ref.watch(apiProvider).item(id),
+);
+
+/// Saved outfits. Call ref.invalidate(outfitsProvider) after saving or deleting.
+final outfitsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
+  (ref) => ref.watch(apiProvider).outfits(),
 );
 
 /// A photo picked before the user had an account. Uploaded right after sign up.

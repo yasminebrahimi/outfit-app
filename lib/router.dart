@@ -6,6 +6,8 @@ import 'screens/add_item.dart';
 import 'screens/auth.dart';
 import 'screens/item_detail.dart';
 import 'screens/me.dart';
+import 'screens/outfit_builder.dart';
+import 'screens/outfit_detail.dart';
 import 'screens/outfits.dart';
 import 'screens/paywall.dart';
 import 'screens/review_item.dart';
@@ -39,6 +41,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => ReviewItemScreen(photoPath: state.extra as String),
       ),
       GoRoute(path: '/item/:id', builder: (_, state) => ItemDetailScreen(id: state.pathParameters['id']!)),
+      GoRoute(path: '/outfits/new', builder: (_, _) => const OutfitBuilderScreen()),
+      GoRoute(path: '/outfit/:id', builder: (_, state) => OutfitDetailScreen(id: state.pathParameters['id']!)),
       GoRoute(path: '/paywall', builder: (_, state) => PaywallScreen(reason: state.extra as String?)),
       ShellRoute(
         builder: (_, state, child) => AppShell(location: state.matchedLocation, child: child),

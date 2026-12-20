@@ -13,6 +13,8 @@ class PaywallScreen extends StatelessWidget {
     switch (reason) {
       case 'plan_limit_items':
         return "You've filled your 50 free spots";
+      case 'plan_limit_outfits':
+        return "You've saved your 20 free outfits";
       case 'free_studio_used_up':
         return "You've used your 10 free studio looks";
       default:
