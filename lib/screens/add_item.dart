@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -13,12 +14,21 @@ class AddItemScreen extends ConsumerWidget {
     // maxWidth makes iOS convert HEIC to JPEG and keeps uploads small
     final photo = await ImagePicker().pickImage(source: source, maxWidth: 2048, imageQuality: 90);
     if (photo == null || !context.mounted) return;
+    _continue(context, ref, AddSource.photo(photo.path));
+  }
 
+  Future<void> _pasteLink(BuildContext context, WidgetRef ref) async {
+    final url = await showDialog<String>(context: context, builder: (_) => const _LinkDialog());
+    if (url == null || url.isEmpty || !context.mounted) return;
+    context.pushReplacement('/add/shop', extra: url); // she taps the photo there
+  }
+
+  void _continue(BuildContext context, WidgetRef ref, AddSource source) {
     if (ref.read(authProvider).loggedIn) {
-      context.pushReplacement('/add/review', extra: photo.path);
+      context.pushReplacement('/add/review', extra: source);
     } else {
-      // Quick start: keep the photo, make the account, then upload it.
-      ref.read(pendingPhotoProvider.notifier).set(photo.path);
+      // Quick start: keep it, make the account, then upload it.
+      ref.read(pendingAddProvider.notifier).set(source);
       context.pushReplacement('/signup');
     }
   }
@@ -54,8 +64,8 @@ class AddItemScreen extends ConsumerWidget {
               _Option(
                 icon: Icons.link,
                 title: 'Paste a shop link',
-                subtitle: 'Coming soon',
-                onTap: null,
+                subtitle: 'Copy the product page link from any shop',
+                onTap: () => _pasteLink(context, ref),
               ),
             ],
           ),
@@ -88,6 +98,61 @@ class _Option extends StatelessWidget {
           onTap: onTap,
         ),
       ),
+    );
+  }
+}
+
+class _LinkDialog extends StatefulWidget {
+  const _LinkDialog();
+
+  @override
+  State<_LinkDialog> createState() => _LinkDialogState();
+}
+
+class _LinkDialogState extends State<_LinkDialog> {
+  final _url = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // If a link is already copied, fill it in.
+    Clipboard.getData(Clipboard.kTextPlain).then((d) {
+      final text = d?.text?.trim() ?? '';
+      if (mounted && _url.text.isEmpty && text.startsWith('http')) _url.text = text;
+    });
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Paste a shop link'),
+      content: TextField(
+        controller: _url,
+        autofocus: true,
+        keyboardType: TextInputType.url,
+        decoration: InputDecoration(
+          hintText: 'https://www.zara.com/…',
+          suffixIcon: IconButton(
+            tooltip: 'Paste',
+            icon: const Icon(Icons.content_paste),
+            onPressed: () async {
+              final d = await Clipboard.getData(Clipboard.kTextPlain);
+              if (d?.text != null) _url.text = d!.text!.trim();
+            },
+          ),
+        ),
+        onSubmitted: (v) => Navigator.pop(context, v.trim()),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context, _url.text.trim()), child: const Text('Add')),
+      ],
     );
   }
 }

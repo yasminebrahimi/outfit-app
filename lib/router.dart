@@ -12,12 +12,13 @@ import 'screens/outfits.dart';
 import 'screens/paywall.dart';
 import 'screens/review_item.dart';
 import 'screens/shell.dart';
+import 'screens/shop_browser.dart';
 import 'screens/today.dart';
 import 'screens/wardrobe.dart';
 import 'screens/welcome.dart';
 
 /// Screens anyone can open without an account (quick start).
-const _public = {'/welcome', '/signup', '/login', '/add'};
+const _public = {'/welcome', '/signup', '/login', '/add', '/add/shop'};
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authProvider);
@@ -36,9 +37,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/signup', builder: (_, _) => const AuthScreen(signUp: true)),
       GoRoute(path: '/login', builder: (_, _) => const AuthScreen(signUp: false)),
       GoRoute(path: '/add', builder: (_, _) => const AddItemScreen()),
+      GoRoute(path: '/add/shop', builder: (_, state) => ShopBrowserScreen(url: state.extra as String)),
       GoRoute(
         path: '/add/review',
-        builder: (_, state) => ReviewItemScreen(photoPath: state.extra as String),
+        builder: (_, state) => ReviewItemScreen(source: state.extra as AddSource),
       ),
       GoRoute(path: '/item/:id', builder: (_, state) => ItemDetailScreen(id: state.pathParameters['id']!)),
       GoRoute(path: '/outfits/new', builder: (_, _) => const OutfitBuilderScreen()),

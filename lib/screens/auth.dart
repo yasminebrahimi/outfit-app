@@ -41,9 +41,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       final api = ref.read(apiProvider);
       widget.signUp ? await api.signup(email, password) : await api.login(email, password);
       if (!mounted) return;
-      final pending = ref.read(pendingPhotoProvider);
+      final pending = ref.read(pendingAddProvider);
       if (pending != null) {
-        ref.read(pendingPhotoProvider.notifier).set(null);
+        ref.read(pendingAddProvider.notifier).set(null);
         context.go('/add/review', extra: pending);
       } else {
         context.go('/home');
@@ -58,7 +58,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final hasPhoto = ref.watch(pendingPhotoProvider) != null;
+    final hasPhoto = ref.watch(pendingAddProvider) != null;
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(

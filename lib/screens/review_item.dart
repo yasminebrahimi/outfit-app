@@ -8,11 +8,11 @@ import '../api.dart';
 import '../config.dart';
 import '../theme.dart';
 
-/// Uploads the photo, shows the cutout + "Is this your item?" matches,
+/// Uploads the photo (or the product photo picked on a shop page), shows the cutout + "Is this your item?" matches,
 /// asks for a category, then saves the item.
 class ReviewItemScreen extends ConsumerStatefulWidget {
-  const ReviewItemScreen({super.key, required this.photoPath});
-  final String photoPath;
+  const ReviewItemScreen({super.key, required this.source});
+  final AddSource source;
 
   @override
   ConsumerState<ReviewItemScreen> createState() => _ReviewItemScreenState();
@@ -37,7 +37,11 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
       _draft = null;
     });
     try {
-      final draft = await ref.read(apiProvider).matchItem(widget.photoPath);
+      final api = ref.read(apiProvider);
+      final product = widget.source.product;
+      final draft = product != null
+          ? await api.itemFromProduct(product)
+          : await api.matchItem(widget.source.photoPath!);
       if (mounted) setState(() => _draft = draft);
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -56,6 +60,7 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
             draftId: _draft!['draft_id'] as String,
             category: _category!,
             match: _match,
+            product: _match == null ? _draft!['product'] as Map<String, dynamic>? : null,
           );
       ref.invalidate(itemsProvider);
       if (mounted) context.go('/wardrobe');
@@ -101,10 +106,16 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.file(File(widget.photoPath), height: 260, fit: BoxFit.cover),
-          ),
+          if (widget.source.photoPath != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.file(File(widget.source.photoPath!), height: 260, fit: BoxFit.cover),
+            )
+          else
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.network(widget.source.product!['image_url'] as String, height: 260, fit: BoxFit.contain),
+            ),
           const SizedBox(height: 24),
           const CircularProgressIndicator(),
           const SizedBox(height: 12),
@@ -130,8 +141,9 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
             children: [
               _Choice(
                 imageUrl: _draft!['own_photo_url'] as String,
-                label: 'My photo',
-                sub: 'Studio look added',
+                label: (_draft!['product'] as Map?)?['brand'] as String? ??
+                    (widget.source.product != null ? 'Shop photo' : 'My photo'),
+                sub: ((_draft!['product'] as Map?)?['name'] as String?) ?? 'Studio look added',
                 selected: _match == null,
                 onTap: () => setState(() => _match = null),
               ),

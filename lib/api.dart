@@ -30,6 +30,13 @@ String friendlyError(String code) {
       return 'Wrong email or password.';
     case 'email_taken':
       return 'This email already has an account. Log in instead.';
+    case 'invalid_link':
+    case 'link_not_found':
+      return "That doesn't look like a shop link. Copy the link of the product page.";
+    case 'link_unreadable':
+    case 'link_no_image':
+    case 'link_too_large':
+      return "We couldn't read this shop's page. Try a screenshot of the product instead.";
     case 'network':
       return "Can't reach the server. Check your connection.";
     default:
@@ -122,12 +129,46 @@ class Api {
     return Map<String, dynamic>.from(await _call<Map>(() => _dio.post('/items/match', data: form)));
   }
 
+  /// Download the chosen product photo on the phone and send it with the details.
+  Future<Map<String, dynamic>> itemFromProduct(Map<String, dynamic> product) async {
+    final List<int> bytes;
+    try {
+      final img = await Dio().get<List<int>>(
+        product['image_url'] as String,
+        options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 30)),
+      );
+      bytes = img.data ?? [];
+    } on DioException {
+      throw ApiError(null, 'link_no_image');
+    }
+    if (bytes.isEmpty) throw ApiError(null, 'link_no_image');
+    final form = FormData.fromMap({
+      'photo': MultipartFile.fromBytes(bytes, filename: 'product.jpg'),
+      'product_url': product['product_url'],
+      if (product['name'] != null) 'name': product['name'],
+      if (product['brand'] != null) 'brand': product['brand'],
+      if (product['price'] != null) 'price': product['price'].toString(),
+      if (product['currency'] != null) 'currency': product['currency'],
+    });
+    return Map<String, dynamic>.from(await _call<Map>(() => _dio.post('/items/from-product', data: form)));
+  }
+
   Future<Map<String, dynamic>> confirmItem({
     required String draftId,
     required String category,
     Map<String, dynamic>? match,
+    Map<String, dynamic>? product, // from a shop link: keep its name, brand, price, link
   }) async {
     final body = <String, dynamic>{'draft_id': draftId, 'category': category};
+    if (product != null) {
+      body.addAll({
+        'name': product['name'],
+        'brand': product['brand'],
+        'price': product['price'],
+        'currency': product['currency'],
+        'product_url': product['product_url'],
+      });
+    }
     if (match != null) {
       body.addAll({
         'use_match': true,
@@ -197,11 +238,22 @@ final outfitsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
   (ref) => ref.watch(apiProvider).outfits(),
 );
 
-/// A photo picked before the user had an account. Uploaded right after sign up.
-class PendingPhoto extends Notifier<String?> {
-  @override
-  String? build() => null;
-  void set(String? path) => state = path;
+/// What the user is adding: a photo from the phone, or a product picked on a shop's page.
+class AddSource {
+  const AddSource.photo(String path) : photoPath = path, product = null;
+
+  /// Picked in the shop browser: image_url, name, brand, price, currency, product_url.
+  const AddSource.product(Map<String, dynamic> this.product) : photoPath = null;
+
+  final String? photoPath;
+  final Map<String, dynamic>? product;
 }
 
-final pendingPhotoProvider = NotifierProvider<PendingPhoto, String?>(PendingPhoto.new);
+/// Something picked before the user had an account. Uploaded right after sign up.
+class PendingAdd extends Notifier<AddSource?> {
+  @override
+  AddSource? build() => null;
+  void set(AddSource? source) => state = source;
+}
+
+final pendingAddProvider = NotifierProvider<PendingAdd, AddSource?>(PendingAdd.new);
