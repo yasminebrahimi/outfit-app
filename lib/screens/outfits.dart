@@ -4,9 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import 'calendar_tab.dart';
 import '../widgets/outfit_canvas.dart';
 
-/// Calendar | Saved. Calendar comes in a later step.
+/// Calendar | Saved.
 class OutfitsScreen extends ConsumerWidget {
   const OutfitsScreen({super.key});
 
@@ -14,7 +15,6 @@ class OutfitsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
       length: 2,
-      initialIndex: 1, // Saved, until the calendar exists
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Outfits'),
@@ -26,7 +26,7 @@ class OutfitsScreen extends ConsumerWidget {
           label: const Text('New outfit'),
         ),
         body: const TabBarView(children: [
-          Center(child: Text('Calendar is coming soon.')),
+          CalendarTab(),
           _Saved(),
         ]),
       ),

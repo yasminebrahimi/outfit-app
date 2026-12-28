@@ -37,6 +37,10 @@ String friendlyError(String code) {
     case 'link_no_image':
     case 'link_too_large':
       return "We couldn't read this shop's page. Try a screenshot of the product instead.";
+    case 'cannot_wear_in_future':
+      return "You can only mark days up to today as worn.";
+    case 'already_planned':
+      return 'This outfit is already on that day.';
     case 'network':
       return "Can't reach the server. Check your connection.";
     default:
@@ -190,6 +194,21 @@ class Api {
 
   Future<void> deleteItem(String id) => _call(() => _dio.delete('/items/$id'));
 
+  // ---- calendar ----
+  /// Entries for one month, e.g. "2026-12". Each has id, date, status (planned | worn), outfit.
+  Future<List<Map<String, dynamic>>> calendarMonth(String month) async {
+    final list = await _call<List>(() => _dio.get('/calendar', queryParameters: {'month': month}));
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<void> addCalendarEntry({required String date, required String outfitId, String status = 'planned'}) =>
+      _call(() => _dio.post('/calendar', data: {'date': date, 'outfit_id': outfitId, 'status': status}));
+
+  Future<void> setCalendarStatus(String entryId, String status) =>
+      _call(() => _dio.patch('/calendar/$entryId', data: {'status': status}));
+
+  Future<void> deleteCalendarEntry(String entryId) => _call(() => _dio.delete('/calendar/$entryId'));
+
   // ---- outfits ----
   Future<List<Map<String, dynamic>>> outfits() async {
     final list = await _call<List>(() => _dio.get('/outfits'));
@@ -236,6 +255,11 @@ final itemProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, Str
 /// Saved outfits. Call ref.invalidate(outfitsProvider) after saving or deleting.
 final outfitsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
   (ref) => ref.watch(apiProvider).outfits(),
+);
+
+/// One month of the calendar, keyed by "YYYY-MM".
+final calendarProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>(
+  (ref, month) => ref.watch(apiProvider).calendarMonth(month),
 );
 
 /// What the user is adding: a photo from the phone, or a product picked on a shop's page.
