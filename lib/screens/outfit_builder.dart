@@ -72,23 +72,23 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   @override
   Widget build(BuildContext context) {
     final items = ref.watch(itemsProvider);
+    final count = _canvas ? _pieces.length : _chosen.length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New outfit'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Pick'), icon: Icon(Icons.view_agenda_outlined)),
-                ButtonSegment(value: true, label: Text('Canvas'), icon: Icon(Icons.dashboard_customize_outlined)),
-              ],
-              selected: {_canvas},
-              onSelectionChanged: (s) => setState(() => _canvas = s.first),
-            ),
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Close', onPressed: () => context.pop()),
+        title: _ModeSwitch(canvas: _canvas, onChanged: (v) => setState(() => _canvas = v)),
+        actions: [
+          TextButton(
+            onPressed: count == 0 || _saving ? null : _save,
+            style: TextButton.styleFrom(textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            child: _saving
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Save'),
           ),
-        ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: items.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -116,7 +116,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
             );
           }
 
-          final count = _canvas ? _pieces.length : _chosen.length;
           return Column(
             children: [
               Expanded(
@@ -140,18 +139,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                       ),
                   ],
                       ),
-              ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                  child: FilledButton(
-                    onPressed: count == 0 || _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text('Save outfit ($count ${count == 1 ? 'item' : 'items'})'),
-                  ),
-                ),
               ),
             ],
           );
@@ -262,6 +249,49 @@ class _NameDialogState extends State<_NameDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         TextButton(onPressed: () => Navigator.pop(context, _name.text.trim()), child: const Text('Save')),
       ],
+    );
+  }
+}
+
+/// Grey pill: Pick | Canvas
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.canvas, required this.onChanged});
+  final bool canvas;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(String label, bool value) {
+      final on = canvas == value;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: GestureDetector(
+          onTap: () => onChanged(value),
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: on ? const [BoxShadow(color: Color(0x0F000000), blurRadius: 2, offset: Offset(0, 1))] : null,
+            ),
+            child: Text(label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                  color: on ? AppColors.text : AppColors.muted,
+                )),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [seg('Pick', false), seg('Canvas', true)]),
     );
   }
 }

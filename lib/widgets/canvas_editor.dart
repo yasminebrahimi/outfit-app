@@ -20,7 +20,7 @@ class _CanvasEditorState extends State<CanvasEditor> {
   double _startScale = 1;
   double _startRotation = 0;
   final _canvasKey = GlobalKey();
-  static const _thumb = 80.0;
+  static const _thumb = 72.0;
 
   int get _topZ => widget.pieces.fold(0, (m, p) => p.z > m ? p.z : m);
 
@@ -85,7 +85,7 @@ class _CanvasEditorState extends State<CanvasEditor> {
         Expanded(
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: AspectRatio(
                 aspectRatio: canvasAspect,
                 child: LayoutBuilder(builder: (_, box) {
@@ -95,12 +95,12 @@ class _CanvasEditorState extends State<CanvasEditor> {
                     onAcceptWithDetails: _drop,
                     builder: (context, hovering, _) => ClipRRect(
                     key: _canvasKey,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(28),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: AppColors.card,
-                        border: hovering.isNotEmpty ? Border.all(color: AppColors.accent, width: 2) : null,
-                        borderRadius: BorderRadius.circular(20),
+                        color: const Color(0xFFF4F4F4),
+                        border: hovering.isNotEmpty ? Border.all(color: AppColors.text, width: 1.5) : null,
+                        borderRadius: BorderRadius.circular(28),
                       ),
                       child: Stack(children: [
                         if (widget.pieces.isEmpty)
@@ -138,14 +138,30 @@ class _CanvasEditorState extends State<CanvasEditor> {
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Text('Drag to move · pinch to resize and rotate · long-press to remove',
+          child: Text('Pinch to resize and rotate · long-press to remove',
               textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
         ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: AppColors.line)),
+          ),
+          padding: const EdgeInsets.only(top: 14),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Text('Drag items onto the board', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                ),
         SizedBox(
-          height: 96,
+          height: 82,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             children: [
               for (final it in widget.items)
                 Draggable<Map<String, dynamic>>(
@@ -167,12 +183,11 @@ class _CanvasEditorState extends State<CanvasEditor> {
                     opacity: onCanvas.contains(it['id']) ? 0.35 : 1,
                     child: Container(
                       width: _thumb,
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.all(6),
+                      margin: const EdgeInsets.only(right: 10),
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: AppColors.card,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.line),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: it['image_url'] == null
                           ? const Icon(Icons.checkroom)
@@ -182,6 +197,10 @@ class _CanvasEditorState extends State<CanvasEditor> {
                 ),
                 ),
             ],
+          ),
+        ),
+              ],
+            ),
           ),
         ),
       ],

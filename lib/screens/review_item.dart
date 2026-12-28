@@ -85,7 +85,15 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('New item')),
+      appBar: AppBar(
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          tooltip: 'Back',
+          onPressed: () => context.pop(),
+        ),
+        title: const Text('New item', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      ),
       body: SafeArea(child: _body(context)),
     );
   }
@@ -131,73 +139,165 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
     }
 
     final matches = (_draft!['matches'] as List).cast<Map>().map(Map<String, dynamic>.from).toList();
-    return ListView(
-      padding: const EdgeInsets.all(20),
+    final colours = [for (final c in (_draft!['colours'] as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
+    final guess = categoryLabels[_draft!['suggested_category']];
+    final shown = (_match?['image_url'] ?? _draft!['own_photo_url']) as String;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (matches.isNotEmpty) ...[
-          Text('Is this your item?', style: t.titleLarge),
-          const SizedBox(height: 4),
-          Text('Pick a shop photo, or keep your own.', style: t.bodyMedium?.copyWith(color: AppColors.muted)),
-          const SizedBox(height: 12),
-        ],
-        SizedBox(
-          height: 200,
+        Expanded(
           child: ListView(
-            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
             children: [
-              _Choice(
-                imageUrl: _draft!['own_photo_url'] as String,
-                label: (_draft!['product'] as Map?)?['brand'] as String? ??
-                    (widget.source.product != null ? 'Shop photo' : 'My photo'),
-                sub: ((_draft!['product'] as Map?)?['name'] as String?) ?? 'Studio look added',
-                selected: _match == null,
-                onTap: () => setState(() => _match = null),
+              // big photo with the studio-look badge
+              Container(
+                height: 380,
+                decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(28)),
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(32, 52, 32, 32),
+                      child: Image.network(shown, fit: BoxFit.contain),
+                    ),
+                  ),
+                  if (_match == null)
+                    Positioned(
+                      top: 14,
+                      left: 14,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 3, offset: Offset(0, 1))],
+                        ),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.auto_awesome, size: 14, color: Color(0xFFD98AA0)),
+                          SizedBox(width: 6),
+                          Text('Studio look when you save', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        ]),
+                      ),
+                    ),
+                ]),
               ),
-              for (final m in matches.take(6))
-                _Choice(
-                  imageUrl: m['image_url'] as String,
-                  label: m['shop'] as String? ?? 'Shop',
-                  sub: m['price'] != null ? '${m['price']} ${m['currency'] ?? ''}' : (m['title'] as String? ?? ''),
-                  selected: identical(_match, m),
-                  onTap: () => setState(() => _match = m),
+              if (matches.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                const Text('Is this your item?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 170,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _Choice(
+                        imageUrl: _draft!['own_photo_url'] as String,
+                        label: widget.source.product != null ? 'Shop photo' : 'My photo',
+                        sub: 'Keep this one',
+                        selected: _match == null,
+                        onTap: () => setState(() => _match = null),
+                      ),
+                      for (final m in matches.take(6))
+                        _Choice(
+                          imageUrl: m['image_url'] as String,
+                          label: m['shop'] as String? ?? 'Shop',
+                          sub: m['price'] != null ? '${m['price']} ${m['currency'] ?? ''}' : (m['title'] as String? ?? ''),
+                          selected: identical(_match, m),
+                          onTap: () => setState(() => _match = m),
+                        ),
+                    ],
+                  ),
                 ),
+              ],
+              const SizedBox(height: 24),
+              const Text('What is it?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+              const SizedBox(height: 6),
+              Text(
+                guess != null ? "We think it's ${guess.toLowerCase()}. Tap another if not." : 'Pick a category.',
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in categories)
+                    Semantics(
+                      button: true,
+                      selected: _category == c,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _category = c),
+                        child: Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _category == c ? AppColors.blushSoft : Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: _category == c ? AppColors.text : AppColors.chipBorder,
+                              width: _category == c ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Text(categoryLabels[c]!,
+                              style: TextStyle(
+                                  fontSize: 14, fontWeight: _category == c ? FontWeight.w600 : FontWeight.w500)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (colours.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('Colours', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                    for (final c in colours)
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                        decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(999)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: Color(int.parse((c['hex'] as String).substring(1), radix: 16) | 0xFF000000),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFDDDDDD)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(_cap(c['name'] as String), style: const TextStyle(fontSize: 13)),
+                        ]),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 28),
-        Text('What is it?', style: t.titleLarge),
-        if (categoryLabels[_draft!['suggested_category']] != null) ...[
-          const SizedBox(height: 4),
-          Text("We think it's ${categoryLabels[_draft!['suggested_category']]!.toLowerCase()}. Tap another if not.",
-              style: t.bodyMedium?.copyWith(color: AppColors.muted)),
-        ],
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in categories)
-              ChoiceChip(
-                label: Text(categoryLabels[c]!),
-                selected: _category == c,
-                onSelected: (_) => setState(() => _category = c),
-              ),
-          ],
-        ),
-        const SizedBox(height: 32),
-        FilledButton(
-          onPressed: _category == null || _saving ? null : _save,
-          child: _saving
-              ? const Row(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 12),
-                  Text('Making the studio look…'),
-                ])
-              : const Text('Add to wardrobe'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+          child: FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+            onPressed: _category == null || _saving ? null : _save,
+            child: _saving
+                ? const Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                    SizedBox(width: 12),
+                    Text('Making the studio look…'),
+                  ])
+                : const Text('Add to wardrobe', style: TextStyle(fontSize: 16)),
+          ),
         ),
       ],
     );
   }
+
+  static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
 class _Choice extends StatelessWidget {
@@ -223,9 +323,9 @@ class _Choice extends StatelessWidget {
         margin: const EdgeInsets.only(right: 12),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: AppColors.card,
+          color: selected ? AppColors.blushSoft : AppColors.card,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: selected ? AppColors.accent : AppColors.line, width: selected ? 2 : 1),
+          border: Border.all(color: selected ? AppColors.text : AppColors.line, width: selected ? 2 : 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

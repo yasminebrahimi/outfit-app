@@ -171,7 +171,7 @@ class _ShopBrowserScreenState extends ConsumerState<ShopBrowserScreen> {
           if (widget.mode != ShopBrowserMode.view)
           Container(
             width: double.infinity,
-            color: AppColors.accent.withValues(alpha: 0.08),
+            color: AppColors.blushSoft,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: const Text(
               'Swipe to the photo that shows only your item, then tap it.',

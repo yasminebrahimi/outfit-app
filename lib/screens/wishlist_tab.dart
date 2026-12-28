@@ -179,7 +179,7 @@ class _GoesWith extends ConsumerWidget {
         return Container(
           margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: AppColors.blushSoft, borderRadius: BorderRadius.circular(16)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -16,83 +16,302 @@ class WardrobeScreen extends ConsumerStatefulWidget {
 
 class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
   String? _filter; // category, null = all
+  String? _colour; // colour name, null = all
+  int _tab = 0; // 0 = my items, 1 = wishlist
+
+  static List<Map<String, dynamic>> _coloursOf(Map<String, dynamic> item) =>
+      [for (final c in (item['colours'] as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
 
   @override
   Widget build(BuildContext context) {
     final items = ref.watch(itemsProvider);
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Wardrobe'),
-          bottom: const TabBar(tabs: [Tab(text: 'My items'), Tab(text: 'Wishlist')]),
-        ),
-        body: TabBarView(
+    final all = items.value ?? const <Map<String, dynamic>>[];
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            items.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => _Message(text: e.toString(), button: 'Try again', onTap: () => ref.invalidate(itemsProvider)),
-              data: (all) {
-                if (all.isEmpty) {
-                  return _Message(
-                    text: 'Your wardrobe is empty.\nAdd your favourite pieces first.',
-                    button: 'Add an item',
-                    onTap: () => context.push('/add'),
-                  );
-                }
-                final shown = _filter == null ? all : all.where((i) => i['category'] == _filter).toList();
-                return RefreshIndicator(
-                  onRefresh: () => ref.refresh(itemsProvider.future),
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(child: _filters()),
-                      SliverPadding(
-                        padding: const EdgeInsets.all(16),
-                        sliver: SliverGrid.builder(
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            childAspectRatio: 0.85,
-                          ),
-                          itemCount: shown.length,
-                          itemBuilder: (_, i) => _ItemCard(item: shown[i]),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: const Text('Wardrobe',
+                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.6)),
             ),
-            const WishlistTab(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
+              child: _Switch(
+                labels: [items.hasValue ? 'My items · ${all.length}' : 'My items', 'Wishlist'],
+                selected: _tab,
+                onChanged: (i) => setState(() => _tab = i),
+              ),
+            ),
+            Expanded(
+              child: _tab == 1
+                  ? const WishlistTab()
+                  : items.when(
+                      loading: () => const Center(child: CircularProgressIndicator()),
+                      error: (e, _) =>
+                          _Message(text: e.toString(), button: 'Try again', onTap: () => ref.invalidate(itemsProvider)),
+                      data: (all) => all.isEmpty
+                          ? _Message(
+                              text: 'Your wardrobe is empty.\nAdd your favourite pieces first.',
+                              button: 'Add an item',
+                              onTap: () => context.push('/add'),
+                            )
+                          : _list(all),
+                    ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _filters() => SizedBox(
-        height: 52,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(label: const Text('All'), selected: _filter == null, onSelected: (_) => setState(() => _filter = null)),
+  Widget _list(List<Map<String, dynamic>> all) {
+    // colours she actually owns, most common first
+    final count = <String, int>{};
+    final hexOf = <String, String>{};
+    for (final it in all) {
+      for (final c in _coloursOf(it)) {
+        final n = c['name'] as String;
+        count[n] = (count[n] ?? 0) + 1;
+        hexOf[n] = c['hex'] as String;
+      }
+    }
+    final colours = count.keys.toList()..sort((a, b) => count[b]!.compareTo(count[a]!));
+
+    final shown = all.where((i) {
+      if (_filter != null && i['category'] != _filter) return false;
+      if (_colour != null && !_coloursOf(i).any((c) => c['name'] == _colour)) return false;
+      return true;
+    }).toList();
+    final groups = [
+      for (final c in categories)
+        if (shown.any((i) => i['category'] == c)) (cat: c, items: shown.where((i) => i['category'] == c).toList()),
+    ];
+
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(itemsProvider.future),
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              children: [
+                _Pill(label: 'All', selected: _filter == null, onTap: () => setState(() => _filter = null)),
+                for (final c in categories)
+                  if (all.any((i) => i['category'] == c))
+                    _Pill(
+                      label: categoryLabels[c]!,
+                      selected: _filter == c,
+                      onTap: () => setState(() => _filter = _filter == c ? null : c),
+                    ),
+              ],
             ),
-            for (final c in categories)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(categoryLabels[c]!),
-                  selected: _filter == c,
-                  onSelected: (_) => setState(() => _filter = c),
+          ),
+          if (colours.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  const Text('Colour', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  for (final n in colours)
+                    _Dot(
+                      name: n,
+                      hex: hexOf[n]!,
+                      selected: _colour == n,
+                      onTap: () => setState(() => _colour = _colour == n ? null : n),
+                    ),
+                ]),
+              ),
+            ),
+          if (groups.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(40),
+              child: Text('Nothing matches these filters', textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.muted)),
+            ),
+          for (var g = 0; g < groups.length; g++)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Text(categoryLabels[groups[g].cat]!,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Text('${groups[g].items.length}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ]),
+                  const SizedBox(height: 10),
+                  GridView.count(
+                    crossAxisCount: 3,
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.62,
+                    children: [
+                      for (final it in groups[g].items) _ItemCard(item: it),
+                      if (g == groups.length - 1) const _AddTile(),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Grey pill with two options, the selected one white.
+class _Switch extends StatelessWidget {
+  const _Switch({required this.labels, required this.selected, required this.onChanged});
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(999)),
+      child: Row(children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: i == selected,
+              child: GestureDetector(
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == selected ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: i == selected
+                        ? const [BoxShadow(color: Color(0x0F000000), blurRadius: 2, offset: Offset(0, 1))]
+                        : null,
+                  ),
+                  child: Text(labels[i],
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: i == selected ? FontWeight.w600 : FontWeight.w500,
+                        color: i == selected ? AppColors.text : AppColors.muted,
+                      )),
                 ),
               ),
-          ],
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? AppColors.text : Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: selected ? null : Border.all(color: AppColors.chipBorder),
+            ),
+            child: Text(label,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: selected ? Colors.white : AppColors.text)),
+          ),
         ),
-      );
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.name, required this.hex, required this.selected, required this.onTap});
+  final String name;
+  final String hex;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = Color(int.parse(hex.substring(1), radix: 16) | 0xFF000000);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(left: 8),
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: selected ? AppColors.text : Colors.transparent, width: 2),
+          ),
+          child: Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: colour,
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFDDDDDD)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddTile extends StatelessWidget {
+  const _AddTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      AspectRatio(
+        aspectRatio: 3 / 4,
+        child: Semantics(
+          button: true,
+          label: 'Add an item',
+          child: GestureDetector(
+            onTap: () => context.push('/add'),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.chipBorder, width: 1.5),
+              ),
+              child: const Icon(Icons.add, color: AppColors.muted),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
 }
 
 class _ItemCard extends StatelessWidget {
@@ -104,14 +323,14 @@ class _ItemCard extends StatelessWidget {
     final url = item['image_url'] as String?;
     return GestureDetector(
       onTap: () => context.push('/item/${item['id']}'),
-      child: Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Center(
+          AspectRatio(
+            aspectRatio: 3 / 4,
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
               child: url == null
                   ? const Icon(Icons.checkroom, color: AppColors.muted)
                   : Image.network(url, fit: BoxFit.contain),
@@ -122,11 +341,10 @@ class _ItemCard extends StatelessWidget {
             item['name'] as String? ?? categoryLabels[item['category']] ?? 'Item',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 12),
           ),
         ],
       ),
-    ),
     );
   }
 }
