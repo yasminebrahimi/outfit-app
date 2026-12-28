@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api.dart';
 import '../config.dart';
 import '../theme.dart';
+import 'wishlist_tab.dart';
 
 class WardrobeScreen extends ConsumerStatefulWidget {
   const WardrobeScreen({super.key});
@@ -63,7 +64,7 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                 );
               },
             ),
-            const _Message(text: 'Your wishlist is coming soon.'),
+            const WishlistTab(),
           ],
         ),
       ),

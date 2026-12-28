@@ -15,6 +15,8 @@ class PaywallScreen extends StatelessWidget {
         return "You've filled your 50 free spots";
       case 'plan_limit_outfits':
         return "You've saved your 20 free outfits";
+      case 'plan_limit_wishlist':
+        return "Your wishlist is full (10 items)";
       case 'plan_limit_shuffle':
         return 'Want another idea for today?';
       case 'free_studio_used_up':

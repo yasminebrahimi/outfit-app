@@ -41,6 +41,8 @@ String friendlyError(String code) {
       return "You can only mark days up to today as worn.";
     case 'already_planned':
       return 'This outfit is already on that day.';
+    case 'category_missing':
+      return 'Choose a category for this item first.';
     case 'network':
       return "Can't reach the server. Check your connection.";
     default:
@@ -135,17 +137,7 @@ class Api {
 
   /// Download the chosen product photo on the phone and send it with the details.
   Future<Map<String, dynamic>> itemFromProduct(Map<String, dynamic> product) async {
-    final List<int> bytes;
-    try {
-      final img = await Dio().get<List<int>>(
-        product['image_url'] as String,
-        options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 30)),
-      );
-      bytes = img.data ?? [];
-    } on DioException {
-      throw ApiError(null, 'link_no_image');
-    }
-    if (bytes.isEmpty) throw ApiError(null, 'link_no_image');
+    final bytes = await _downloadPhoto(product['image_url'] as String);
     final form = FormData.fromMap({
       'photo': MultipartFile.fromBytes(bytes, filename: 'product.jpg'),
       'product_url': product['product_url'],
@@ -193,6 +185,48 @@ class Api {
   }
 
   Future<void> deleteItem(String id) => _call(() => _dio.delete('/items/$id'));
+
+  /// Download a product photo on the phone (the shop sees a normal visitor).
+  Future<List<int>> _downloadPhoto(String url) async {
+    try {
+      final img = await Dio().get<List<int>>(
+        url,
+        options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 30)),
+      );
+      final bytes = img.data ?? [];
+      if (bytes.isEmpty) throw ApiError(null, 'link_no_image');
+      return bytes;
+    } on DioException {
+      throw ApiError(null, 'link_no_image');
+    }
+  }
+
+  // ---- wishlist ----
+  Future<List<Map<String, dynamic>>> wishlist() async {
+    final list = await _call<List>(() => _dio.get('/wishlist'));
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// [product] = what she picked on the shop page (image_url, name, brand, price, currency, product_url).
+  Future<void> addWish(Map<String, dynamic> product, String category) async {
+    final bytes = await _downloadPhoto(product['image_url'] as String);
+    final form = FormData.fromMap({
+      'photo': MultipartFile.fromBytes(bytes, filename: 'product.jpg'),
+      'product_url': product['product_url'],
+      'category': category,
+      'image_url': product['image_url'],
+      if (product['name'] != null) 'name': product['name'],
+      if (product['brand'] != null) 'shop': product['brand'],
+      if (product['price'] != null) 'price': product['price'].toString(),
+      if (product['currency'] != null) 'currency': product['currency'],
+    });
+    await _call(() => _dio.post('/wishlist', data: form));
+  }
+
+  Future<void> deleteWish(String id) => _call(() => _dio.delete('/wishlist/$id'));
+
+  /// She bought it: moves to the wardrobe (studio look if she has credits).
+  Future<void> boughtWish(String id) => _call(() => _dio.post('/wishlist/$id/bought'));
 
   // ---- today ----
   /// Today's suggestion. shuffle 0 = the day's pick; 1, 2, … = another one (Premium).
@@ -264,6 +298,11 @@ final itemProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, Str
 /// Saved outfits. Call ref.invalidate(outfitsProvider) after saving or deleting.
 final outfitsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
   (ref) => ref.watch(apiProvider).outfits(),
+);
+
+/// Wishlist. Call ref.invalidate(wishlistProvider) after changes.
+final wishlistProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
+  (ref) => ref.watch(apiProvider).wishlist(),
 );
 
 /// One month of the calendar, keyed by "YYYY-MM".

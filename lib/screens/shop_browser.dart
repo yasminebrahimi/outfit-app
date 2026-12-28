@@ -11,9 +11,13 @@ import '../theme.dart';
 /// Opens the shop's product page in a browser inside the app.
 /// She taps the photo of her item; we take that photo + the product's name, brand and price.
 /// A real, visible browser on her phone is much harder for shops to block than our server.
+/// What tapping a photo does.
+enum ShopBrowserMode { addItem, addWish, view }
+
 class ShopBrowserScreen extends ConsumerStatefulWidget {
-  const ShopBrowserScreen({super.key, required this.url});
+  const ShopBrowserScreen({super.key, required this.url, this.mode = ShopBrowserMode.addItem});
   final String url;
+  final ShopBrowserMode mode;
 
   @override
   ConsumerState<ShopBrowserScreen> createState() => _ShopBrowserScreenState();
@@ -110,7 +114,9 @@ class _ShopBrowserScreenState extends ConsumerState<ShopBrowserScreen> {
       ..addJavaScriptChannel('Picker', onMessageReceived: (m) => _onPicked(m.message))
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) => setState(() => _progress = p),
-        onPageFinished: (_) => _web.runJavaScript(_tapToPick),
+        onPageFinished: (_) {
+          if (widget.mode != ShopBrowserMode.view) _web.runJavaScript(_tapToPick);
+        },
       ))
       ..loadRequest(Uri.parse(url));
   }
@@ -134,6 +140,10 @@ class _ShopBrowserScreenState extends ConsumerState<ShopBrowserScreen> {
       'price': double.tryParse('${d['price'] ?? ''}'.replaceAll(',', '.')),
       'currency': d['currency'],
     };
+    if (widget.mode == ShopBrowserMode.addWish) {
+      context.pushReplacement('/wishlist/new', extra: product);
+      return;
+    }
     final source = AddSource.product(product);
     if (ref.read(authProvider).loggedIn) {
       context.pushReplacement('/add/review', extra: source);
@@ -148,7 +158,7 @@ class _ShopBrowserScreenState extends ConsumerState<ShopBrowserScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tap the photo of your item'),
+        title: Text(widget.mode == ShopBrowserMode.view ? 'Shop' : 'Tap the photo of the item'),
         bottom: _progress < 100
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(3),
@@ -158,6 +168,7 @@ class _ShopBrowserScreenState extends ConsumerState<ShopBrowserScreen> {
       ),
       body: Column(
         children: [
+          if (widget.mode != ShopBrowserMode.view)
           Container(
             width: double.infinity,
             color: AppColors.accent.withValues(alpha: 0.08),

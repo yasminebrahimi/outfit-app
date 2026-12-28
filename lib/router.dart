@@ -16,6 +16,7 @@ import 'screens/shop_browser.dart';
 import 'screens/today.dart';
 import 'screens/wardrobe.dart';
 import 'screens/welcome.dart';
+import 'screens/wishlist_new.dart';
 
 /// Screens anyone can open without an account (quick start).
 const _public = {'/welcome', '/signup', '/login', '/add', '/add/shop'};
@@ -37,6 +38,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/signup', builder: (_, _) => const AuthScreen(signUp: true)),
       GoRoute(path: '/login', builder: (_, _) => const AuthScreen(signUp: false)),
       GoRoute(path: '/add', builder: (_, _) => const AddItemScreen()),
+      GoRoute(
+        path: '/wishlist/shop',
+        builder: (_, state) => ShopBrowserScreen(url: state.extra as String, mode: ShopBrowserMode.addWish),
+      ),
+      GoRoute(
+        path: '/shop',
+        builder: (_, state) => ShopBrowserScreen(url: state.extra as String, mode: ShopBrowserMode.view),
+      ),
+      GoRoute(
+        path: '/wishlist/new',
+        builder: (_, state) => WishlistNewScreen(product: state.extra as Map<String, dynamic>),
+      ),
       GoRoute(path: '/add/shop', builder: (_, state) => ShopBrowserScreen(url: state.extra as String)),
       GoRoute(
         path: '/add/review',

@@ -18,7 +18,7 @@ class AddItemScreen extends ConsumerWidget {
   }
 
   Future<void> _pasteLink(BuildContext context, WidgetRef ref) async {
-    final url = await showDialog<String>(context: context, builder: (_) => const _LinkDialog());
+    final url = await showDialog<String>(context: context, builder: (_) => const LinkDialog());
     if (url == null || url.isEmpty || !context.mounted) return;
     context.pushReplacement('/add/shop', extra: url); // she taps the photo there
   }
@@ -102,14 +102,14 @@ class _Option extends StatelessWidget {
   }
 }
 
-class _LinkDialog extends StatefulWidget {
-  const _LinkDialog();
+class LinkDialog extends StatefulWidget {
+  const LinkDialog({super.key});
 
   @override
-  State<_LinkDialog> createState() => _LinkDialogState();
+  State<LinkDialog> createState() => LinkDialogState();
 }
 
-class _LinkDialogState extends State<_LinkDialog> {
+class LinkDialogState extends State<LinkDialog> {
   final _url = TextEditingController();
 
   @override
