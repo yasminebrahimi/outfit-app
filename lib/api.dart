@@ -128,6 +128,15 @@ class Api {
   Future<Map<String, dynamic>> me() async =>
       Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/auth/me')));
 
+  /// Deletes her account and everything in it.
+  Future<void> deleteAccount() async {
+    await _call(() => _dio.delete('/auth/me'));
+    await auth.logout();
+  }
+
+  Future<Map<String, dynamic>> stats() async =>
+      Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/stats')));
+
   // ---- items ----
   /// Upload a photo: returns draft_id, own_photo_url and shop matches.
   Future<Map<String, dynamic>> matchItem(String path) async {
