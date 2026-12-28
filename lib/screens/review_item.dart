@@ -42,7 +42,13 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
       final draft = product != null
           ? await api.itemFromProduct(product)
           : await api.matchItem(widget.source.photoPath!);
-      if (mounted) setState(() => _draft = draft);
+      if (mounted) {
+        setState(() {
+          _draft = draft;
+          // FashionCLIP's guess is pre-selected; she can tap another one
+          _category ??= categories.contains(draft['suggested_category']) ? draft['suggested_category'] as String : null;
+        });
+      }
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.isPlanLimit) {
@@ -160,6 +166,11 @@ class _ReviewItemScreenState extends ConsumerState<ReviewItemScreen> {
         ),
         const SizedBox(height: 28),
         Text('What is it?', style: t.titleLarge),
+        if (categoryLabels[_draft!['suggested_category']] != null) ...[
+          const SizedBox(height: 4),
+          Text("We think it's ${categoryLabels[_draft!['suggested_category']]!.toLowerCase()}. Tap another if not.",
+              style: t.bodyMedium?.copyWith(color: AppColors.muted)),
+        ],
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
