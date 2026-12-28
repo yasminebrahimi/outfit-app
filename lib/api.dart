@@ -194,6 +194,15 @@ class Api {
 
   Future<void> deleteItem(String id) => _call(() => _dio.delete('/items/$id'));
 
+  // ---- today ----
+  /// Today's suggestion. shuffle 0 = the day's pick; 1, 2, … = another one (Premium).
+  Future<Map<String, dynamic>> today({int shuffle = 0}) async => Map<String, dynamic>.from(
+      await _call<Map>(() => _dio.get('/today', queryParameters: {'shuffle': shuffle})));
+
+  /// "I'm wearing this": saves it as an outfit and marks it worn today.
+  Future<void> wearToday(List<String> itemIds) =>
+      _call(() => _dio.post('/today/wear', data: {'item_ids': itemIds}));
+
   // ---- calendar ----
   /// Entries for one month, e.g. "2026-12". Each has id, date, status (planned | worn), outfit.
   Future<List<Map<String, dynamic>>> calendarMonth(String month) async {
