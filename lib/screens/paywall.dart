@@ -17,6 +17,8 @@ class PaywallScreen extends StatelessWidget {
         return "You've saved your 20 free outfits";
       case 'plan_limit_wishlist':
         return "Your wishlist is full (10 items)";
+      case 'plan_limit_goes_with':
+        return 'See what goes with it';
       case 'plan_limit_shuffle':
         return 'Want another idea for today?';
       case 'free_studio_used_up':
@@ -32,6 +34,7 @@ class PaywallScreen extends StatelessWidget {
     const perks = [
       'Unlimited items, outfits and wishlist',
       'Studio look on every item',
+      'See what goes with your wishlist',
       'Unlimited "Is this your item?" matching',
       'Cost per wear and full stats',
       'Reshuffle today\'s outfit',

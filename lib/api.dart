@@ -232,6 +232,10 @@ class Api {
     await _call(() => _dio.post('/wishlist', data: form));
   }
 
+  /// Which of her items go with a wish: count, outfits_unlocked, items (Premium), locked.
+  Future<Map<String, dynamic>> goesWith(String wishId) async =>
+      Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/wishlist/$wishId/goes-with')));
+
   Future<void> deleteWish(String id) => _call(() => _dio.delete('/wishlist/$id'));
 
   /// She bought it: moves to the wardrobe (studio look if she has credits).

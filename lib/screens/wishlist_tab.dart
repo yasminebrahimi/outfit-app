@@ -101,6 +101,7 @@ class _WishCard extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _GoesWith(wishId: id),
             ListTile(
               leading: const Icon(Icons.storefront_outlined),
               title: const Text('Open in shop'),
@@ -147,6 +148,92 @@ class _WishCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// "Goes with N of your items · unlocks M outfits". Premium sees which items.
+class _GoesWith extends ConsumerWidget {
+  const _GoesWith({required this.wishId});
+  final String wishId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: ref.read(apiProvider).goesWith(wishId),
+      builder: (context, snap) {
+        final g = snap.data;
+        if (g == null) {
+          return const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+          );
+        }
+        if (g['available'] != true) return const SizedBox(height: 8);
+        final count = g['count'] as int? ?? 0;
+        final unlocks = g['outfits_unlocked'] as int? ?? 0;
+        final locked = g['locked'] == true;
+        final items = (g['items'] as List? ?? []).cast<Map>();
+        final t = Theme.of(context).textTheme;
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    count == 0 ? 'Nothing in your wardrobe matches this yet' : 'Goes with $count of your items',
+                    style: t.titleMedium,
+                  ),
+                ),
+                if (locked && count > 0) const Icon(Icons.lock_outline, size: 18, color: AppColors.accent),
+              ]),
+              if (unlocks > 0)
+                Text('Unlocks $unlocks new ${unlocks == 1 ? 'outfit' : 'outfits'}',
+                    style: const TextStyle(color: AppColors.muted)),
+              if (locked && count > 0) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    context.push('/paywall', extra: 'plan_limit_goes_with');
+                  },
+                  child: const Text('See which ones with Premium'),
+                ),
+              ],
+              if (!locked && items.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 64,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final it in items)
+                        Container(
+                          width: 64,
+                          margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(10)),
+                          child: it['image_url'] == null
+                              ? const Icon(Icons.checkroom, color: AppColors.muted)
+                              : Image.network(it['image_url'] as String, fit: BoxFit.contain),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text('A style match, so a hint rather than a rule.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 11)),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
