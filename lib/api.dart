@@ -243,8 +243,12 @@ class Api {
 
   // ---- today ----
   /// Today's suggestion. shuffle 0 = the day's pick; 1, 2, … = another one (Premium).
-  Future<Map<String, dynamic>> today({int shuffle = 0}) async => Map<String, dynamic>.from(
-      await _call<Map>(() => _dio.get('/today', queryParameters: {'shuffle': shuffle})));
+  Future<Map<String, dynamic>> today({int shuffle = 0, double? temp, bool rain = false}) async =>
+      Map<String, dynamic>.from(await _call<Map>(() => _dio.get('/today', queryParameters: {
+            'shuffle': shuffle,
+            if (temp != null) 'temp': temp.round(),
+            'rain': rain,
+          })));
 
   /// "I'm wearing this": saves it as an outfit and marks it worn today.
   Future<void> wearToday(List<String> itemIds) =>
