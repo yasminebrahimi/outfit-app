@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import 'bulk_add.dart' show maxBulk;
 
 class AddItemScreen extends ConsumerWidget {
   const AddItemScreen({super.key});
@@ -21,6 +22,18 @@ class AddItemScreen extends ConsumerWidget {
     final url = await showDialog<String>(context: context, builder: (_) => const LinkDialog());
     if (url == null || url.isEmpty || !context.mounted) return;
     context.pushReplacement('/add/shop', extra: url); // she taps the photo there
+  }
+
+  /// Gallery: one photo = the normal review; several = add them all at once.
+  Future<void> _pickMany(BuildContext context, WidgetRef ref) async {
+    final photos = await ImagePicker().pickMultiImage(maxWidth: 2048, imageQuality: 90, limit: maxBulk);
+    if (photos.isEmpty || !context.mounted) return;
+    if (photos.length == 1 || !ref.read(authProvider).loggedIn) {
+      // logged out: quick start with the first one, then sign up
+      _continue(context, ref, AddSource.photo(photos.first.path));
+    } else {
+      context.pushReplacement('/add/bulk', extra: [for (final p in photos) p.path]);
+    }
   }
 
   void _continue(BuildContext context, WidgetRef ref, AddSource source) {
@@ -63,8 +76,8 @@ class AddItemScreen extends ConsumerWidget {
                 child: _Option(
                   icon: Icons.photo_library_outlined,
                   title: 'From photos',
-                  subtitle: 'Your photos or a screenshot',
-                  onTap: () => _pick(context, ref, ImageSource.gallery),
+                  subtitle: 'Pick up to $maxBulk at once',
+                  onTap: () => _pickMany(context, ref),
                 ),
               ),
               const SizedBox(width: 12),

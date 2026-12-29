@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'api.dart';
 import 'screens/add_item.dart';
+import 'screens/bulk_add.dart';
 import 'screens/auth.dart';
 import 'screens/item_detail.dart';
 import 'screens/me.dart';
@@ -38,6 +39,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/signup', builder: (_, _) => const AuthScreen(signUp: true)),
       GoRoute(path: '/login', builder: (_, _) => const AuthScreen(signUp: false)),
       GoRoute(path: '/add', builder: (_, _) => const AddItemScreen()),
+      GoRoute(path: '/add/bulk', builder: (_, state) => BulkAddScreen(paths: state.extra as List<String>)),
       GoRoute(
         path: '/wishlist/shop',
         builder: (_, state) => ShopBrowserScreen(url: state.extra as String, mode: ShopBrowserMode.addWish),
