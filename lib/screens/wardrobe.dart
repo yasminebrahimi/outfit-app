@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api.dart';
 import '../config.dart';
 import '../theme.dart';
+import '../widgets/ui.dart';
 import 'wishlist_tab.dart';
 
 class WardrobeScreen extends ConsumerStatefulWidget {
@@ -18,6 +19,33 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
   String? _filter; // category, null = all
   String? _colour; // colour name, null = all
   int _tab = 0; // 0 = my items, 1 = wishlist
+  bool _searching = false;
+  final _search = TextEditingController();
+  String get _query => _search.text.trim().toLowerCase();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Name, brand, category and colour names, so "black", "jacket" or "zara" all work.
+  static bool _matches(Map<String, dynamic> item, String q) {
+    if (q.isEmpty) return true;
+    final words = [
+      item['name'],
+      item['brand'],
+      item['category'],
+      categoryLabels[item['category']],
+      for (final c in _coloursOf(item)) c['name'],
+    ].whereType<String>().join(' ').toLowerCase();
+    return q.split(RegExp(r'\s+')).every(words.contains);
+  }
+
+  void _closeSearch() => setState(() {
+        _searching = false;
+        _search.clear();
+      });
 
   static List<Map<String, dynamic>> _coloursOf(Map<String, dynamic> item) =>
       [for (final c in (item['colours'] as List? ?? const [])) Map<String, dynamic>.from(c as Map)];
@@ -32,17 +60,57 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-              child: const Text('Wardrobe',
-                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.6)),
-            ),
+            if (_searching)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 16, 0),
+                child: Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _search,
+                      autofocus: true,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Search: black, jacket, Zara…',
+                        prefixIcon: const Icon(Icons.search),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: const BorderSide(color: AppColors.line),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: const BorderSide(color: AppColors.line),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: const BorderSide(color: AppColors.text, width: 1.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                  TextButton(onPressed: _closeSearch, child: const Text('Cancel')),
+                ]),
+              )
+            else
+              PageHeader(
+                'Wardrobe',
+                trailing: _tab == 0
+                    ? RoundButton(icon: Icons.search, label: 'Search', onTap: () => setState(() => _searching = true))
+                    : null,
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
               child: _Switch(
                 labels: [items.hasValue ? 'My items · ${all.length}' : 'My items', 'Wishlist'],
                 selected: _tab,
-                onChanged: (i) => setState(() => _tab = i),
+                onChanged: (i) => setState(() {
+                  _tab = i;
+                  if (i == 1) {
+                    _searching = false;
+                    _search.clear();
+                  }
+                }),
               ),
             ),
             Expanded(
@@ -83,7 +151,7 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
     final shown = all.where((i) {
       if (_filter != null && i['category'] != _filter) return false;
       if (_colour != null && !_coloursOf(i).any((c) => c['name'] == _colour)) return false;
-      return true;
+      return _matches(i, _query);
     }).toList();
     final groups = [
       for (final c in categories)
@@ -131,10 +199,12 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
               ),
             ),
           if (groups.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Text('Nothing matches these filters', textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.muted)),
+            Padding(
+              padding: const EdgeInsets.all(40),
+              child: Text(
+                  _query.isNotEmpty ? 'Nothing matches "${_search.text.trim()}"' : 'Nothing matches these filters',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.muted)),
             ),
           for (var g = 0; g < groups.length; g++)
             Padding(
@@ -159,7 +229,7 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                     childAspectRatio: 0.62,
                     children: [
                       for (final it in groups[g].items) _ItemCard(item: it),
-                      if (g == groups.length - 1) const _AddTile(),
+                      if (g == groups.length - 1 && _query.isEmpty) const _AddTile(),
                     ],
                   ),
                 ],
