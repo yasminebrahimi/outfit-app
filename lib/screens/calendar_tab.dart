@@ -47,16 +47,17 @@ class _CalendarTabState extends ConsumerState<CalendarTab> {
     final today = _dateOnly(DateTime.now());
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
       children: [
         Row(
           children: [
-            IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _shift(-1)),
             Expanded(
               child: Text('${_months[_month.month - 1]} ${_month.year}',
-                  textAlign: TextAlign.center, style: t.titleLarge),
+                  style: t.titleLarge?.copyWith(fontSize: 20)),
             ),
-            IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => _shift(1)),
+            IconButton(
+                tooltip: 'Previous month', icon: const Icon(Icons.chevron_left), onPressed: () => _shift(-1)),
+            IconButton(tooltip: 'Next month', icon: const Icon(Icons.chevron_right), onPressed: () => _shift(1)),
           ],
         ),
         const SizedBox(height: 4),
@@ -75,8 +76,8 @@ class _CalendarTabState extends ConsumerState<CalendarTab> {
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
             childAspectRatio: 0.62,
           ),
           itemCount: (cells / 7).ceil() * 7,
@@ -92,6 +93,12 @@ class _CalendarTabState extends ConsumerState<CalendarTab> {
             );
           },
         ),
+        const SizedBox(height: 14),
+        const Row(children: [
+          _Legend(color: AppColors.blushSoft, text: 'Planned'),
+          SizedBox(width: 16),
+          _Legend(color: Color(0xFFF5F5F5), text: 'Worn', check: true),
+        ]),
         if (entries.isLoading)
           const Padding(padding: EdgeInsets.only(top: 16), child: Center(child: CircularProgressIndicator())),
         if (entries.hasError)
@@ -126,42 +133,67 @@ class _DayCell extends StatelessWidget {
     final firstImage = first == null
         ? null
         : ((first['outfit']['items'] as List).cast<Map>().map((i) => i['image_url'] as String?).whereType<String>().firstOrNull);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isToday ? AppColors.accent : AppColors.line, width: isToday ? 2 : 1),
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('$day',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                        color: isToday ? AppColors.accent : AppColors.text)),
-                if (worn) const Icon(Icons.check_circle, size: 12, color: AppColors.accent),
-              ],
-            ),
-            Expanded(
-              child: firstImage == null
-                  ? const SizedBox.shrink()
-                  : Opacity(
-                      opacity: worn ? 1 : 0.55, // planned = faded, worn = full
-                      child: Image.network(firstImage, fit: BoxFit.contain),
-                    ),
-            ),
-            if (entries.length > 1)
-              Text('+${entries.length - 1}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
-          ],
+    final planned = entries.isNotEmpty && !worn;
+    final bg = isToday ? AppColors.text : (planned ? AppColors.blushSoft : const Color(0xFFF7F7F7));
+    final fg = isToday ? Colors.white : AppColors.text;
+    return Semantics(
+      button: true,
+      label: '$day${worn ? ', worn' : planned ? ', planned' : ''}',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('$day', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                  if (worn) ...[
+                    const SizedBox(width: 2),
+                    Icon(Icons.check, size: 11, color: fg),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Expanded(
+                child: firstImage == null
+                    ? const SizedBox.shrink()
+                    : Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                        child: Image.network(firstImage, fit: BoxFit.contain),
+                      ),
+              ),
+              if (entries.length > 1)
+                Text('+${entries.length - 1}', style: TextStyle(fontSize: 10, color: isToday ? Colors.white70 : AppColors.muted)),
+            ],
+          ),
         ),
       ),
     );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.text, this.check = false});
+  final Color color;
+  final String text;
+  final bool check;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 16,
+        height: 16,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
+        child: check ? const Icon(Icons.check, size: 11) : null,
+      ),
+      const SizedBox(width: 6),
+      Text(text, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+    ]);
   }
 }
 
@@ -225,7 +257,11 @@ class _DaySheet extends ConsumerWidget {
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.line),
+                ),
                 child: Row(
                   children: [
                     SizedBox(width: 64, height: 80, child: _OutfitThumb(outfit: Map<String, dynamic>.from(e['outfit']))),
@@ -238,14 +274,14 @@ class _DaySheet extends ConsumerWidget {
                               style: const TextStyle(fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
                           if (_canWear)
-                            FilterChip(
-                              label: Text(e['status'] == 'worn' ? 'Worn ✓' : 'Mark as worn'),
-                              selected: e['status'] == 'worn',
-                              onSelected: (on) => _run(context, ref,
-                                  (api) => api.setCalendarStatus(e['id'] as String, on ? 'worn' : 'planned')),
+                            _WornToggle(
+                              worn: e['status'] == 'worn',
+                              onTap: () => _run(context, ref,
+                                  (api) => api.setCalendarStatus(
+                                      e['id'] as String, e['status'] == 'worn' ? 'planned' : 'worn')),
                             )
                           else
-                            const Text('Planned', style: TextStyle(color: AppColors.muted)),
+                            const Text('Planned', style: TextStyle(color: AppColors.muted, fontSize: 13)),
                         ],
                       ),
                     ),
@@ -264,6 +300,38 @@ class _DaySheet extends ConsumerWidget {
               label: Text(date.isBefore(_dateOnly(DateTime.now())) ? 'Log an outfit I wore' : 'Plan an outfit'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WornToggle extends StatelessWidget {
+  const _WornToggle({required this.worn, required this.onTap});
+  final bool worn;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: worn,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: worn ? AppColors.text : Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: worn ? null : Border.all(color: AppColors.chipBorder),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(worn ? Icons.check : Icons.radio_button_unchecked, size: 16, color: worn ? Colors.white : AppColors.text),
+            const SizedBox(width: 6),
+            Text(worn ? 'Worn' : 'Mark as worn',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: worn ? Colors.white : AppColors.text)),
+          ]),
         ),
       ),
     );
@@ -322,8 +390,7 @@ class _OutfitPicker extends ConsumerWidget {
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: AppColors.card,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.line),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(children: [
                           Expanded(child: _OutfitThumb(outfit: list[i])),

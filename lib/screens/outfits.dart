@@ -4,31 +4,50 @@ import 'package:go_router/go_router.dart';
 
 import '../api.dart';
 import '../theme.dart';
-import 'calendar_tab.dart';
 import '../widgets/outfit_canvas.dart';
+import '../widgets/ui.dart';
+import 'calendar_tab.dart';
 
 /// Calendar | Saved.
-class OutfitsScreen extends ConsumerWidget {
+class OutfitsScreen extends ConsumerStatefulWidget {
   const OutfitsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Outfits'),
-          bottom: const TabBar(tabs: [Tab(text: 'Calendar'), Tab(text: 'Saved')]),
+  ConsumerState<OutfitsScreen> createState() => _OutfitsScreenState();
+}
+
+class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = ref.watch(outfitsProvider).value?.length;
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              'Outfits',
+              trailing: RoundButton(
+                icon: Icons.add,
+                label: 'New outfit',
+                dark: true,
+                onTap: () => context.push('/outfits/new'),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
+              child: PillSwitch(
+                labels: ['Calendar', count == null ? 'Saved' : 'Saved · $count'],
+                selected: _tab,
+                onChanged: (i) => setState(() => _tab = i),
+              ),
+            ),
+            Expanded(child: _tab == 0 ? const CalendarTab() : const _Saved()),
+          ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => context.push('/outfits/new'),
-          icon: const Icon(Icons.add),
-          label: const Text('New outfit'),
-        ),
-        body: const TabBarView(children: [
-          CalendarTab(),
-          _Saved(),
-        ]),
       ),
     );
   }
@@ -45,23 +64,23 @@ class _Saved extends ConsumerWidget {
       error: (e, _) => Center(child: Text(e.toString())),
       data: (list) {
         if (list.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Text('No outfits yet.\nTap "New outfit" to make your first one.',
-                  textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-            ),
+          return EmptyState(
+            icon: Icons.grid_view_rounded,
+            title: 'No outfits yet',
+            text: 'Put together your first look from the pieces in your wardrobe.',
+            button: 'New outfit',
+            onTap: () => context.push('/outfits/new'),
           );
         }
         return RefreshIndicator(
           onRefresh: () => ref.refresh(outfitsProvider.future),
           child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              mainAxisSpacing: 12,
+              mainAxisSpacing: 16,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.8,
+              childAspectRatio: 0.7,
             ),
             itemCount: list.length,
             itemBuilder: (_, i) => _OutfitCard(outfit: list[i]),
@@ -83,32 +102,46 @@ class _OutfitCard extends StatelessWidget {
         .whereType<String>()
         .take(4)
         .toList();
+    final n = (outfit['items'] as List).length;
     return GestureDetector(
       onTap: () => context.push('/outfit/${outfit['id']}'),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: outfit['mode'] == 'canvas' ? const Color(0xFFF4F4F4) : AppColors.card,
+                borderRadius: BorderRadius.circular(20),
+              ),
               child: outfit['mode'] == 'canvas'
                   ? Center(child: OutfitCanvasView(pieces: CanvasPiece.fromOutfit(outfit)))
                   : urls.isEmpty
-                  ? const Center(child: Icon(Icons.checkroom, color: AppColors.muted))
-                  : GridView.count(
-                      crossAxisCount: urls.length == 1 ? 1 : 2,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 4,
-                      children: [for (final u in urls) Image.network(u, fit: BoxFit.contain)],
-                    ),
+                      ? const Center(child: Icon(Icons.checkroom, color: AppColors.muted))
+                      : GridView.count(
+                          crossAxisCount: urls.length == 1 ? 1 : 2,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 6,
+                          crossAxisSpacing: 6,
+                          children: [
+                            for (final u in urls)
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration:
+                                    BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                                child: Image.network(u, fit: BoxFit.contain),
+                              ),
+                          ],
+                        ),
             ),
-            const SizedBox(height: 6),
-            Text(outfit['name'] as String? ?? 'Outfit',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(outfit['name'] as String? ?? 'Outfit',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          Text('$n ${n == 1 ? 'piece' : 'pieces'}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+        ],
       ),
     );
   }

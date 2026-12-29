@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../api.dart';
 import '../config.dart';
 import '../theme.dart';
+import '../widgets/ui.dart';
 
 final meProvider = FutureProvider.autoDispose((ref) => ref.watch(apiProvider).me());
 final statsProvider = FutureProvider.autoDispose((ref) => ref.watch(apiProvider).stats());
@@ -23,7 +24,7 @@ class MeScreen extends ConsumerWidget {
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text('Delete', style: TextStyle(color: Theme.of(c).colorScheme.error)),
+            child: const Text('Delete', style: TextStyle(color: Color(0xFFC0392B))),
           ),
         ],
       ),
@@ -42,45 +43,81 @@ class MeScreen extends ConsumerWidget {
     final me = ref.watch(meProvider);
     final stats = ref.watch(statsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Me')),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(meProvider);
-          ref.invalidate(statsProvider);
-        },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-          children: [
-            // ---- who + plan
-            me.when(
-              loading: () => const SizedBox(height: 60),
-              error: (e, _) => Text(e.toString()),
-              data: (u) => Row(children: [
-                Expanded(child: Text(u['email'] as String? ?? '', style: t.titleMedium)),
-                _Badge(premium: u['is_premium'] == true),
-              ]),
-            ),
-            const SizedBox(height: 16),
-            stats.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.only(top: 60),
-                child: Center(child: CircularProgressIndicator()),
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(meProvider);
+            ref.invalidate(statsProvider);
+          },
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              const PageHeader('Me'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    me.when(
+                      loading: () => const SizedBox(height: 64),
+                      error: (e, _) => Text(e.toString()),
+                      data: (u) {
+                        final email = u['email'] as String? ?? '';
+                        return Row(children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: AppColors.blush, shape: BoxShape.circle),
+                            child: Text(email.isEmpty ? '?' : email[0].toUpperCase(),
+                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                          ),
+                          _Badge(premium: u['is_premium'] == true),
+                        ]);
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    stats.when(
+                      loading: () => const Padding(
+                        padding: EdgeInsets.only(top: 60),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                      error: (e, _) => Text(e.toString()),
+                      data: (s) => _Stats(stats: s),
+                    ),
+                    const SizedBox(height: 28),
+                    const Text('Account', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      child: Column(children: [
+                        _Tile(icon: Icons.logout, label: 'Log out', onTap: () => ref.read(authProvider).logout()),
+                        const Divider(height: 1, indent: 56, color: AppColors.line),
+                        _Tile(
+                          icon: Icons.delete_outline,
+                          label: 'Delete account',
+                          danger: true,
+                          onTap: () => _deleteAccount(context, ref),
+                        ),
+                      ]),
+                    ),
+                  ],
+                ),
               ),
-              error: (e, _) => Text(e.toString()),
-              data: (s) => _Stats(stats: s),
-            ),
-            const SizedBox(height: 28),
-            // ---- settings
-            Text('Account', style: t.titleSmall),
-            const SizedBox(height: 8),
-            _Tile(icon: Icons.logout, label: 'Log out', onTap: () => ref.read(authProvider).logout()),
-            _Tile(
-              icon: Icons.delete_forever_outlined,
-              label: 'Delete account',
-              danger: true,
-              onTap: () => _deleteAccount(context, ref),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -105,20 +142,28 @@ class _Stats extends StatelessWidget {
       children: [
         // plan usage (Free only)
         if (limits != null)
-          _Box(children: [
-            Text('Free plan', style: t.titleMedium),
-            const SizedBox(height: 12),
-            _Usage(label: 'Items', used: stats['items_total'] as int, total: limits['items'] as int),
-            _Usage(label: 'Outfits', used: stats['outfits_total'] as int, total: limits['outfits'] as int),
-            _Usage(label: 'Wishlist', used: stats['wishlist_total'] as int, total: limits['wishlist'] as int),
-            _Usage(
-              label: 'Studio looks',
-              used: (limits['studio_total'] as int) - (limits['studio_left'] as int),
-              total: limits['studio_total'] as int,
-            ),
-            const SizedBox(height: 8),
-            FilledButton(onPressed: () => context.push('/paywall'), child: const Text('Go Premium')),
-          ]),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: AppColors.text, borderRadius: BorderRadius.circular(24)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Free plan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+              const SizedBox(height: 14),
+              _Usage(label: 'Items', used: stats['items_total'] as int, total: limits['items'] as int),
+              _Usage(label: 'Outfits', used: stats['outfits_total'] as int, total: limits['outfits'] as int),
+              _Usage(label: 'Wishlist', used: stats['wishlist_total'] as int, total: limits['wishlist'] as int),
+              _Usage(
+                label: 'Studio looks',
+                used: (limits['studio_total'] as int) - (limits['studio_left'] as int),
+                total: limits['studio_total'] as int,
+              ),
+              const SizedBox(height: 6),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.blush, foregroundColor: AppColors.text),
+                onPressed: () => context.push('/paywall'),
+                child: const Text('Go Premium'),
+              ),
+            ]),
+          ),
         if (limits != null) const SizedBox(height: 16),
 
         // numbers
@@ -134,7 +179,7 @@ class _Stats extends StatelessWidget {
         // by category
         if (byCat.isNotEmpty)
           _Box(children: [
-            Text('Your wardrobe', style: t.titleMedium),
+            Text('Your wardrobe', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             for (final e in byCat.entries)
               Padding(
@@ -146,6 +191,7 @@ class _Stats extends StatelessWidget {
                       value: (e.value as int) / (stats['items_total'] as int),
                       minHeight: 8,
                       borderRadius: BorderRadius.circular(4),
+                      color: AppColors.text,
                       backgroundColor: AppColors.line,
                     ),
                   ),
@@ -157,7 +203,7 @@ class _Stats extends StatelessWidget {
 
         // most worn
         _Box(children: [
-          Text('Most worn', style: t.titleMedium),
+          Text('Most worn', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           if (mostWorn.isEmpty)
             const Text('Mark outfits as worn in the calendar to see your favourites.',
@@ -169,8 +215,8 @@ class _Stats extends StatelessWidget {
 
         // never worn
         if (neverCount > 0)
-          _Box(children: [
-            Text('Never worn ($neverCount)', style: t.titleMedium),
+          _Box(pink: true, children: [
+            Text('Never worn ($neverCount)', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             const Text('Give these a try this week?', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 10),
@@ -202,7 +248,7 @@ class _Strip extends StatelessWidget {
                     Container(
                       height: 76,
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
                       child: it['image_url'] == null
                           ? const Icon(Icons.checkroom, color: AppColors.muted)
                           : Image.network(it['image_url'] as String, fit: BoxFit.contain),
@@ -230,15 +276,16 @@ class _Usage extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text(label)),
-            Text('$used of $total', style: const TextStyle(color: AppColors.muted)),
+            Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14))),
+            Text('$used of $total', style: const TextStyle(color: Color(0xFFBBBBBB), fontSize: 13)),
           ]),
           const SizedBox(height: 4),
           LinearProgressIndicator(
             value: total == 0 ? 0 : (used / total).clamp(0, 1).toDouble(),
             minHeight: 6,
             borderRadius: BorderRadius.circular(3),
-            backgroundColor: AppColors.line,
+            color: used >= total ? const Color(0xFFFF8A80) : AppColors.blush,
+            backgroundColor: const Color(0xFF333333),
           ),
         ]),
       );
@@ -252,10 +299,14 @@ class _Number extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
         child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(16)),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.line),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: Theme.of(context).textTheme.headlineSmall),
+            Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
             Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
           ]),
         ),
@@ -263,13 +314,18 @@ class _Number extends StatelessWidget {
 }
 
 class _Box extends StatelessWidget {
-  const _Box({required this.children});
+  const _Box({required this.children, this.pink = false});
   final List<Widget> children;
+  final bool pink;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(18)),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: pink ? AppColors.blushSoft : AppColors.card,
+          borderRadius: BorderRadius.circular(24),
+          border: pink ? null : Border.all(color: AppColors.line),
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       );
 }
@@ -280,13 +336,13 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: premium ? AppColors.accent : AppColors.line,
-          borderRadius: BorderRadius.circular(20),
+          color: premium ? AppColors.text : AppColors.blushSoft,
+          borderRadius: BorderRadius.circular(999),
         ),
-        child: Text(premium ? 'Premium' : 'Free',
-            style: TextStyle(color: premium ? Colors.white : AppColors.text, fontSize: 12)),
+        child: Text(premium ? '✦ Premium' : 'Free',
+            style: TextStyle(color: premium ? Colors.white : AppColors.text, fontSize: 12, fontWeight: FontWeight.w600)),
       );
 }
 
@@ -299,16 +355,13 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? Theme.of(context).colorScheme.error : AppColors.text;
-    return Card(
-      color: AppColors.card,
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: Icon(icon, color: color),
-        title: Text(label, style: TextStyle(color: color)),
-        onTap: onTap,
-      ),
+    final color = danger ? const Color(0xFFC0392B) : AppColors.text;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+      leading: Icon(icon, color: color, size: 22),
+      title: Text(label, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w500)),
+      trailing: danger ? null : const Icon(Icons.chevron_right, color: AppColors.muted),
+      onTap: onTap,
     );
   }
 }

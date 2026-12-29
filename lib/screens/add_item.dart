@@ -35,40 +35,62 @@ class AddItemScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Add an item')),
+      appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Close', onPressed: () => context.pop()),
+      ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Take a photo of one piece of clothing, or choose a screenshot from a shop.',
-                  style: t.bodyLarge?.copyWith(color: AppColors.muted)),
-              const SizedBox(height: 32),
-              _Option(
-                icon: Icons.photo_camera_outlined,
-                title: 'Take a photo',
-                subtitle: 'Lay it flat or hang it up, in good light',
-                onTap: () => _pick(context, ref, ImageSource.camera),
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          children: [
+            const Text('Add an item',
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.6)),
+            const SizedBox(height: 6),
+            const Text('One piece of clothing at a time. We cut it out and make the studio look for you.',
+                style: TextStyle(fontSize: 15, color: AppColors.muted, height: 1.4)),
+            const SizedBox(height: 28),
+            _Option(
+              icon: Icons.photo_camera_outlined,
+              title: 'Take a photo',
+              subtitle: 'Lay it flat or hang it up, in good light',
+              big: true,
+              onTap: () => _pick(context, ref, ImageSource.camera),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: _Option(
+                  icon: Icons.photo_library_outlined,
+                  title: 'From photos',
+                  subtitle: 'Your photos or a screenshot',
+                  onTap: () => _pick(context, ref, ImageSource.gallery),
+                ),
               ),
-              const SizedBox(height: 12),
-              _Option(
-                icon: Icons.photo_library_outlined,
-                title: 'Choose from photos',
-                subtitle: 'Your photos or a shop screenshot',
-                onTap: () => _pick(context, ref, ImageSource.gallery),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _Option(
+                  icon: Icons.storefront_outlined,
+                  title: 'From a shop',
+                  subtitle: 'Paste a product link',
+                  onTap: () => _pasteLink(context, ref),
+                ),
               ),
-              const SizedBox(height: 12),
-              _Option(
-                icon: Icons.link,
-                title: 'Paste a shop link',
-                subtitle: 'Copy the product page link from any shop',
-                onTap: () => _pasteLink(context, ref),
-              ),
-            ],
-          ),
+            ]),
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(18)),
+              child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.lightbulb_outline, size: 20),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text('Tip: a plain background and the whole piece in view give the cleanest studio look.',
+                      style: TextStyle(fontSize: 13, height: 1.45)),
+                ),
+              ]),
+            ),
+          ],
         ),
       ),
     );
@@ -76,26 +98,49 @@ class AddItemScreen extends ConsumerWidget {
 }
 
 class _Option extends StatelessWidget {
-  const _Option({required this.icon, required this.title, required this.subtitle, this.onTap});
+  const _Option({required this.icon, required this.title, required this.subtitle, this.onTap, this.big = false});
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
+  final bool big;
 
   @override
   Widget build(BuildContext context) {
+    final iconBox = Container(
+      width: big ? 56 : 44,
+      height: big ? 56 : 44,
+      decoration: BoxDecoration(color: big ? AppColors.blush : Colors.white, shape: BoxShape.circle),
+      child: Icon(icon, size: big ? 28 : 22, color: AppColors.text),
+    );
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: TextStyle(fontSize: big ? 18 : 15, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 2),
+      Text(subtitle, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+    ]);
     return Opacity(
       opacity: onTap == null ? 0.5 : 1,
       child: Material(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: Icon(icon, color: AppColors.accent),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
+        color: big ? AppColors.blushSoft : AppColors.card,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
           onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: big
+                ? Row(children: [
+                    iconBox,
+                    const SizedBox(width: 16),
+                    Expanded(child: text),
+                    const Icon(Icons.arrow_forward),
+                  ])
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    iconBox,
+                    const SizedBox(height: 24),
+                    text,
+                  ]),
+          ),
         ),
       ),
     );
@@ -131,7 +176,8 @@ class LinkDialogState extends State<LinkDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Paste a shop link'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Text('Paste a shop link', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
       content: TextField(
         controller: _url,
         autofocus: true,
@@ -151,7 +197,11 @@ class LinkDialogState extends State<LinkDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(context, _url.text.trim()), child: const Text('Add')),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
+          onPressed: () => Navigator.pop(context, _url.text.trim()),
+          child: const Text('Open'),
+        ),
       ],
     );
   }
